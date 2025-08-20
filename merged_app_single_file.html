@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trading Journal — Single App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Pacifico&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg:#f9fafb;          /* page */
+      --card:#fff7ed;        /* soft peach */
+      --ink:#111827;         /* text */
+      --muted:#6b7280;       /* secondary text */
+      --ring:#f59e0b;        /* amber */
+      --accent:#f97316;      /* orange */
+      --accent-2:#fb923c;    /* light orange */
+      --green:#22c55e;       /* profit */
+      --red:#ef4444;         /* loss */
+      --chip:#fde68a;        /* field header */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);}    
+    a{color:inherit}
+    .hide{display:none!important}
+
+    /* Top bar */
+    .topbar{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:4px solid var(--ring);background:#111827;color:#fff;}
+    .brand{display:flex;align-items:center;gap:10px}
+    .logo{width:34px;height:34px;border-radius:50%;background:conic-gradient(from 220deg, #f59e0b, #f97316, #fb923c, #f59e0b);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+    .logo svg{width:20px;height:20px;fill:#111827}
+    .brand h1{font-family:Pacifico,cursive;font-size:22px;margin:0;color:#fde68a}
+
+    /* Layout sections */
+    .wrap{max-width:1100px;margin:24px auto;padding:0 16px}
+    .card{background:var(--card);border-radius:26px;box-shadow:0 12px 24px rgba(0,0,0,.12);padding:24px}
+    .stack{display:grid;gap:18px}
+
+    /* Buttons */
+    .btn{appearance:none;border:0;border-radius:999px;padding:12px 20px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--ring));color:white;box-shadow:0 6px 14px rgba(249,115,22,.35);transition:transform .1s ease,filter .2s ease}
+    .btn:hover{filter:brightness(1.05)}
+    .btn:active{transform:translateY(1px)}
+    .btn.link{background:transparent;color:var(--ink);font-weight:600;box-shadow:none;text-decoration:underline;}
+    .btn.ghost{background:#fff;border:2px solid var(--ring);color:var(--ink)}
+
+    /* Nav */
+    .nav{display:flex;gap:10px;flex-wrap:wrap}
+
+    /* Auth */
+    .auth-shell{display:grid;place-items:center;height:calc(100vh - 60px)}
+    .auth-card{width:min(520px,95vw)}
+    .auth-title{margin:6px 0 22px 0;text-align:center;font-size:28px}
+    .field{display:flex;flex-direction:column;gap:8px}
+    .input,.select{width:100%;padding:12px 14px;border-radius:14px;border:1.8px solid #e5e7eb;background:#fff;outline:none;font-size:15px}
+    .input:focus,.select:focus{border-color:var(--ring);box-shadow:0 0 0 4px rgba(245,158,11,.15)}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+    /* Dashboard (main) */
+    .pill{background:var(--chip);border-radius:22px;padding:12px 16px;font-weight:700}
+    .half{background:#fff;border-radius:999px;padding:10px 14px;border:1px solid #e5e7eb}
+    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+    @media (max-width:900px){.grid3{grid-template-columns:1fr}}
+    .field-card{background:var(--card);border-radius:26px;padding:16px 16px 22px 16px;box-shadow:0 8px 18px rgba(0,0,0,.08)}
+    .field-card h4{margin:0 0 8px 8px}
+
+    /* History table */
+    table{width:100%;border-collapse:collapse;border-radius:16px;overflow:hidden}
+    th,td{padding:12px 10px;text-align:center;border-bottom:1px solid #f5d0a1;background:#fff}
+    th{background:#fde68a}
+    tr.profit{background:#dcfce7}
+    tr.loss{background:#fee2e2}
+    .kbadge::before{content:'₿ ';font-weight:900;color:#f59e0b}
+    .gbadge::before{content:'🟡 ';}
+
+    /* Footer buttons */
+    .footer-actions{display:flex;justify-content:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+
+    .spacer{height:8px}
+  </style>
+</head>
+<body>
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 16l4-6 4 3 6-9 2 1-7 11-5-4-3 5z"/></svg>
+      </div>
+      <h1>The Empier</h1>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <!-- LOGIN SECTION -->
+    <section id="page-login" class="auth-shell">
+      <div class="card auth-card">
+        <h2 class="auth-title">Welcome back</h2>
+        <div class="stack">
+          <label class="field">
+            <span class="pill">Username</span>
+            <input id="login-username" class="input" placeholder="yourname" />
+          </label>
+          <label class="field">
+            <span class="pill">Password</span>
+            <input id="login-password" class="input" type="password" placeholder="••••••••" />
+          </label>
+          <button id="btn-login" class="btn" style="width:100%">Log in</button>
+          <div style="text-align:center; color:var(--muted)">
+            <a href="#" id="go-forgot" class="btn link">Forgot password?</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN DASHBOARD -->
+    <section id="page-main" class="hide">
+      <div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0 0 6px 0">Add New Trade</h2>
+          <div style="color:var(--muted)">Only GOLD (XAU/USD) and BTC pairs. Sessions: Asia, London, NYC.</div>
+        </div>
+        <nav class="nav">
+          <button class="btn ghost" data-nav="history">Full History</button>
+          <button class="btn ghost" data-nav="analysis">View Graph</button>
+          <a class="btn link" target="_blank" href="#" id="help-link">Help</a>
+        </nav>
+      </div>
+
+      <div class="grid3">
+        <!-- Row 1 -->
+        <div class="field-card">
+          <h4>Day</h4>
+          <select id="fld-day" class="select">
+            <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+            <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+          </select>
+        </div>
+        <div class="field-card">
+          <h4>Date</h4>
+          <input id="fld-date" class="input" type="date"/>
+        </div>
+        <div class="field-card">
+          <h4>Session</h4>
+          <select id="fld-session" class="select">
+            <option>Asia</option><option>London</option><option>NYC</option>
+          </select>
+        </div>
+        <!-- Row 2 -->
+        <div class="field-card">
+          <h4>Pair</h4>
+          <select id="fld-pair" class="select">
+            <option value="gold">Gold (XAU/USD)</option>
+            <option value="btc">BTC (USD)</option>
+          </select>
+        </div>
+        <div class="field-card">
+          <h4>Direction</h4>
+          <select id="fld-direction" class="select">
+            <option value="None" selected>None</option>
+            <option value="Buy">Buy</option>
+            <option value="Sell">Sell</option>
+          </select>
+        </div>
+        <div class="field-card">
+          <h4>Reason</h4>
+          <input id="fld-reason" class="input" placeholder="Reason"/>
+        </div>
+        <!-- Row 3 -->
+        <div class="field-card">
+          <h4>Entry</h4>
+          <input id="fld-entry" class="input" placeholder="Entry"/>
+        </div>
+        <div class="field-card">
+          <h4>TP</h4>
+          <input id="fld-tp" class="input" placeholder="TP"/>
+        </div>
+        <div class="field-card">
+          <h4>SL</h4>
+          <input id="fld-sl" class="input" placeholder="SL"/>
+        </div>
+        <!-- Row 4 -->
+        <div class="field-card" style="grid-column:1 / span 2">
+          <h4 id="pips-label">Pips/Points Captured</h4>
+          <input id="fld-pips" class="input" placeholder="Pips/Points Captured"/>
+        </div>
+        <div class="field-card">
+          <h4>End Result</h4>
+          <select id="fld-result" class="select">
+            <option>Profit</option>
+            <option>Loss</option>
+          </select>
+        </div>
+        <div class="field-card" style="grid-column:1 / span 2">
+          <h4>Mistakes</h4>
+          <input id="fld-mistakes" class="input" placeholder="Mistakes"/>
+        </div>
+        <div class="field-card" style="display:grid;place-items:center">
+          <button id="btn-add" class="btn" style="min-width:160px">Trade</button>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between">
+          <h3 style="margin:0">Quick History</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <label>Filter date <input type="date" id="hist-date" class="input" style="width:auto"></label>
+            <select id="hist-pair" class="select" style="width:auto">
+              <option value="all">All</option>
+              <option value="gold">Gold</option>
+              <option value="btc">BTC</option>
+            </select>
+            <button class="btn ghost" data-nav="history">Open Full History</button>
+          </div>
+        </div>
+        <div class="spacer"></div>
+        <div class="table-wrap">
+          <table id="tbl">
+            <thead>
+              <tr>
+                <th>Day</th><th>Date</th><th>Session</th><th>Pair</th><th>Direction</th><th>Reason</th>
+                <th>Entry</th><th>TP</th><th>SL</th><th>Pips/Points</th><th>End Result</th><th>Mistakes</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="footer-actions">
+        <button class="btn ghost" data-nav="analysis">Go to Analysis</button>
+      </div>
+    </section>
+
+    <!-- FULL HISTORY PAGE (filters at top) -->
+    <section id="page-history" class="hide">
+      <div class="card" style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <h2 style="margin:0">Full History</h2>
+          <div class="nav">
+            <button class="btn ghost" data-nav="main">Back to Main</button>
+            <button class="btn ghost" data-nav="analysis">View Graph</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="nav" style="margin-bottom:10px">
+          <label>Date <input type="date" id="f-date" class="input" style="width:auto"></label>
+          <label>Pair
+            <select id="f-pair" class="select" style="width:auto">
+              <option value="all">All</option>
+              <option value="gold">Gold</option>
+              <option value="btc">BTC</option>
+            </select>
+          </label>
+        </div>
+        <table id="tbl2">
+          <thead>
+            <tr>
+              <th>Day</th><th>Date</th><th>Session</th><th>Pair</th><th>Direction</th><th>Reason</th>
+              <th>Entry</th><th>TP</th><th>SL</th><th>Pips/Points</th><th>End Result</th><th>Mistakes</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ANALYSIS / GRAPH PAGE -->
+    <section id="page-analysis" class="hide">
+      <div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <h2 style="margin:0">Weekly Analysis</h2>
+        <div class="nav">
+          <button class="btn ghost" data-nav="main">Back to Main</button>
+          <button class="btn ghost" data-nav="history">Full History</button>
+        </div>
+      </div>
+
+      <div class="grid3">
+        <div class="card">
+          <h3 style="margin:0 0 10px 0">Weekly Profit/Loss Trend</h3>
+          <canvas id="lineChart" height="260"></canvas>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 10px 0">Win vs Loss Ratio</h3>
+          <canvas id="pieChart" height="260"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // --- Simple client-side auth (mock) ---
+    const pageLogin = document.getElementById('page-login');
+    const pageMain = document.getElementById('page-main');
+    const pageHistory = document.getElementById('page-history');
+    const pageAnalysis = document.getElementById('page-analysis');
+
+    function goto(id){
+      [pageLogin,pageMain,pageHistory,pageAnalysis].forEach(el=>el.classList.add('hide'));
+      id.classList.remove('hide');
+      window.scrollTo({top:0,behavior:'smooth'});
+      if(id===pageAnalysis){
+        refreshCharts();
+      }
+    }
+
+    document.getElementById('btn-login').addEventListener('click',()=>{
+      // skip real auth, remember session
+      localStorage.setItem('tj_logged_in','1');
+      goto(pageMain);
+    });
+    document.getElementById('go-forgot').addEventListener('click',()=>{
+      alert('Password reset link sent (demo).');
+    });
+
+    // nav buttons
+    document.querySelectorAll('[data-nav]').forEach(b=>{
+      b.addEventListener('click',()=>{
+        const t=b.getAttribute('data-nav');
+        if(t==='history') goto(pageHistory);
+        else if(t==='analysis') goto(pageAnalysis);
+        else goto(pageMain);
+      })
+    })
+
+    // --- Trades store ---
+    const seed = [
+      {day:'Monday', date:'2025-08-20', session:'Asia', pair:'gold', direction:'Buy', reason:'Breakout', entry:1920, tp:1930, sl:1910, pips:10, result:'Profit', mistakes:'None'},
+      {day:'Tuesday', date:'2025-08-21', session:'London', pair:'btc', direction:'Sell', reason:'Trend Reversal', entry:30500, tp:30000, sl:31000, pips:500, result:'Loss', mistakes:'Overtrade'},
+      {day:'Wednesday', date:'2025-08-22', session:'NYC', pair:'gold', direction:'Buy', reason:'Scalp', entry:1935, tp:1945, sl:1925, pips:8, result:'Profit', mistakes:'Late exit'},
+      {day:'Thursday', date:'2025-08-23', session:'Asia', pair:'btc', direction:'Sell', reason:'Breakout', entry:31000, tp:30500, sl:31500, pips:450, result:'Loss', mistakes:'Late Entry'}
+    ];
+    function getTrades(){
+      return JSON.parse(localStorage.getItem('tj_trades')||'null')||seed;
+    }
+    function setTrades(t){
+      localStorage.setItem('tj_trades',JSON.stringify(t));
+    }
+
+    // --- Add Trade form behaviour ---
+    const fldPair = document.getElementById('fld-pair');
+    const pipsLabel = document.getElementById('pips-label');
+    fldPair.addEventListener('change',()=>{
+      if(fldPair.value==='btc') pipsLabel.textContent = 'Points Captured';
+      else pipsLabel.textContent = 'Pips Captured';
+      renderTables();
+    });
+
+    document.getElementById('btn-add').addEventListener('click',()=>{
+      const t = getTrades();
+      const d = {
+        day: document.getElementById('fld-day').value,
+        date: document.getElementById('fld-date').value,
+        session: document.getElementById('fld-session').value,
+        pair: document.getElementById('fld-pair').value,
+        direction: document.getElementById('fld-direction').value,
+        reason: document.getElementById('fld-reason').value,
+        entry: +document.getElementById('fld-entry').value || 0,
+        tp: +document.getElementById('fld-tp').value || 0,
+        sl: +document.getElementById('fld-sl').value || 0,
+        pips: +document.getElementById('fld-pips').value || 0,
+        result: document.getElementById('fld-result').value,
+        mistakes: document.getElementById('fld-mistakes').value
+      };
+      if(!d.date){ alert('Please select a date'); return; }
+      t.push(d); setTrades(t);
+      renderTables();
+      alert('Trade saved');
+    });
+
+    // --- History rendering (both tables) ---
+    const tbl1Body = document.querySelector('#tbl tbody');
+    const tbl2Body = document.querySelector('#tbl2 tbody');
+    const histDate = document.getElementById('hist-date');
+    const histPair = document.getElementById('hist-pair');
+    const fDate = document.getElementById('f-date');
+    const fPair = document.getElementById('f-pair');
+
+    [histDate,histPair,fDate,fPair].forEach(el=> el && el.addEventListener('change', renderTables));
+
+    function rowHTML(tr){
+      const cls = tr.result==='Profit'?'profit':'loss';
+      const pairTxt = tr.pair==='btc'?`<span class="kbadge">BTC</span>`:`<span class="gbadge">Gold</span>`;
+      return `<tr class="${cls}">
+        <td>${tr.day}</td>
+        <td>${tr.date}</td>
+        <td>${tr.session}</td>
+        <td>${pairTxt}</td>
+        <td>${tr.direction}</td>
+        <td>${tr.reason}</td>
+        <td>${tr.entry}</td>
+        <td>${tr.tp}</td>
+        <td>${tr.sl}</td>
+        <td>${tr.pair==='btc'?tr.pips+' pts':tr.pips+' pips'}</td>
+        <td>${tr.result}</td>
+        <td>${tr.mistakes}</td>
+      </tr>`
+    }
+
+    function renderTables(){
+      const t = getTrades();
+      // Quick history filters
+      const d1 = histDate.value; const p1 = histPair.value;
+      tbl1Body.innerHTML = t.filter(r=> (!d1||r.date===d1) && (p1==='all'||r.pair===p1)).map(rowHTML).join('');
+      // Full history filters
+      const d2 = fDate.value; const p2 = fPair.value;
+      tbl2Body.innerHTML = t.filter(r=> (!d2||r.date===d2) && (p2==='all'||r.pair===p2)).map(rowHTML).join('');
+      refreshCharts();
+    }
+
+    // --- Charts ---
+    let lineChart, pieChart;
+    function refreshCharts(){
+      const t = getTrades();
+      // Aggregate last 7 days by weekday order
+      const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const sums = [0,0,0,0,0,0,0];
+      t.forEach(tr=>{
+        const d = new Date(tr.date);
+        if(!isNaN(d)){
+          const idx = (d.getDay()+6)%7; // Mon=0
+          const pnl = tr.result==='Profit' ? Math.abs(+tr.pips||0) : -Math.abs(+tr.pips||0);
+          sums[idx]+=pnl;
+        }
+      });
+      const wins = t.filter(x=>x.result==='Profit').length;
+      const losses = t.filter(x=>x.result==='Loss').length;
+
+      const lctx = document.getElementById('lineChart').getContext('2d');
+      const pctx = document.getElementById('pieChart').getContext('2d');
+
+      if(lineChart) lineChart.destroy();
+      lineChart = new Chart(lctx,{
+        type:'line',
+        data:{labels:days,datasets:[{label:'Profit/Loss',data:sums,borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,.18)',tension:.35,fill:true}]},
+        options:{plugins:{legend:{display:true}},scales:{y:{beginAtZero:true}}}
+      });
+
+      if(pieChart) pieChart.destroy();
+      pieChart = new Chart(pctx,{
+        type:'pie',data:{labels:['Wins','Losses'],datasets:[{data:[wins,losses],backgroundColor:['#22c55e','#ef4444']}]},options:{plugins:{legend:{position:'bottom'}}}
+      });
+    }
+
+    // init: if already logged in go to main
+    if(localStorage.getItem('tj_logged_in')==='1') goto(pageMain);
+    renderTables();
+  </script>
+</body>
+</html>
